@@ -939,6 +939,12 @@ BS.UI = (function () {
       '<div style="font-size:12px;color:#999;margin-top:4px">Token 地址: <a href="https://next.bgm.tv/demo/access-token" target="_blank" style="color:#fb7299">next.bgm.tv/demo/access-token</a></div>',
       '</div>',
       '<div style="margin-bottom:20px">',
+      '<div style="font-size:13px;color:#666;margin-bottom:8px">API 地址</div>',
+      '<input id="bgm-api-base-input" type="text" value="' + escHTML(configs.apiBaseUrl) + '" placeholder="' + escHTML(configs.defaultApiBaseUrl) + '" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:6px;font-size:14px;box-sizing:border-box">',
+      '<div style="font-size:12px;color:#999;margin-top:4px">原站无法访问时可改为镜像/反代地址，留空恢复默认 ' + escHTML(configs.defaultApiBaseUrl) + '</div>',
+      '<div style="font-size:12px;color:#e8a000;margin-top:4px">⚠️ Token 会随请求发送到此地址，请仅填写可信镜像；自建反代需开启 CORS（含 OPTIONS 预检与 Authorization 头）</div>',
+      '</div>',
+      '<div style="margin-bottom:20px">',
       '<div style="font-size:13px;color:#666;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">',
       '<span>UP 白名单</span>',
       '<button id="bgm-add-up-btn" style="padding:4px 12px;border:0;border-radius:4px;background:#1890ff;color:#fff;cursor:pointer;font-size:12px">+ 添加</button>',
@@ -1008,6 +1014,8 @@ BS.UI = (function () {
 
     var configs = {
       token: BS.Config.getAccessToken(),
+      apiBaseUrl: BS.Config.getApiBaseUrl(),
+      defaultApiBaseUrl: BS.Config.getDefaultApiBaseUrl(),
       hideOnWide: BS.Config.getHideOnWide(),
       enableDedup: BS.Config.getEnableDedup(),
       dedupHours: BS.Config.getDedupHours(),
@@ -1023,6 +1031,7 @@ BS.UI = (function () {
 
     document.getElementById('bgm-save').addEventListener('click', function() {
       var token = document.getElementById('bgm-token-input').value.trim();
+      var apiBaseUrl = document.getElementById('bgm-api-base-input').value.trim();
       var hideWide = document.getElementById('bgm-hide-wide').checked;
       var enableDedup = document.getElementById('bgm-enable-dedup').checked;
 
@@ -1036,6 +1045,7 @@ BS.UI = (function () {
       }
 
       BS.Config.setAccessToken(token);
+      BS.Config.setApiBaseUrl(apiBaseUrl);
       BS.Config.setHideOnWide(hideWide);
       BS.Config.setEnableDedup(enableDedup);
       var dedupHours = parseInt(document.getElementById('bgm-dedup-hours').value, 10);

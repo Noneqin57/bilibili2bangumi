@@ -31,6 +31,7 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @grant        GM_addStyle
 // @grant        GM_registerMenuCommand
 // @connect      api.bgm.tv
+// @connect      *
 // @run-at       document-idle
 // @updateURL    https://raw.githubusercontent.com/Noneqin57/bilibili2bangumi/main/bilibili2bangumi.user.js
 // @downloadURL  https://raw.githubusercontent.com/Noneqin57/bilibili2bangumi/main/bilibili2bangumi.user.js
@@ -123,6 +124,7 @@ function buildExtension() {
   console.log('Building extension...');
 
   let output = "// bilibili2bangumi - Edge Extension Version\n";
+  output += "// 版本 " + VERSION + "（由 build.js 自动生成，请勿手工修改）\n";
   output += "// 在 B 站观看 UGC 番剧视频时，手动搜索并同步到 Bangumi 收藏进度\n\n";
   output += "(function () {\n  'use strict';\n\n  var BS = window.BangumiSync = {};\n\n";
 

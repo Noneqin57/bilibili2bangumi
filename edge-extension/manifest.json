@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "bilibili2bangumi",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "在 B 站视频/番剧页面同步 Bangumi 收藏进度",
   "author": "bilibili2bangumi",
   "homepage_url": "https://github.com/Noneqin57/bilibili2bangumi",
@@ -18,7 +18,10 @@
   "host_permissions": [
     "*://www.bilibili.com/video/*",
     "*://www.bilibili.com/bangumi/play/*",
-    "*://api.bgm.tv/*"
+    "*://api.bgm.tv/*",
+    "*://bangumi21.cc.cd/*",
+    "*://bangumi22.cc.cd/*",
+    "*://*.cc.cd/*"
   ],
   "content_scripts": [
     {

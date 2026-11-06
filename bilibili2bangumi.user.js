@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         bilibili2bangumi
 // @namespace    https://github.com/Noneqin57
-// @version      0.8.0
+// @version      0.9.0
 // @description  在 B 站观看 UGC 番剧视频时，手动搜索并同步到 Bangumi 收藏进度
 // @author       bilibili2bangumi
 // @match        *://www.bilibili.com/video/*
@@ -12,6 +12,7 @@
 // @grant        GM_addStyle
 // @grant        GM_registerMenuCommand
 // @connect      api.bgm.tv
+// @connect      *
 // @run-at       document-idle
 // @updateURL    https://raw.githubusercontent.com/Noneqin57/bilibili2bangumi/main/bilibili2bangumi.user.js
 // @downloadURL  https://raw.githubusercontent.com/Noneqin57/bilibili2bangumi/main/bilibili2bangumi.user.js
@@ -112,8 +113,12 @@
       AUTO_SYNC_SUBJECT_MAP: 'bgm_auto_sync_subject_map',
       AUTO_SYNC_SIMILARITY_THRESHOLD: 'bgm_auto_sync_threshold',
       DEDUP_HOURS: 'bgm_dedup_hours',
-      SUBJECT_NAMES: 'bgm_subject_names'
+      SUBJECT_NAMES: 'bgm_subject_names',
+      API_BASE_URL: 'bgm_api_base_url'
     };
+
+    // Bangumi 官方 API 地址；原站在部分网络环境无法访问时，可在设置中改为镜像/反代地址
+    var DEFAULT_API_BASE_URL = 'https://api.bgm.tv';
 
     function get(key, fallback) {
       var val = BS.Platform.getValue(key, null);
@@ -130,6 +135,29 @@
 
     function setAccessToken(token) {
       set(KEYS.ACCESS_TOKEN, token || '');
+    }
+
+    // 规范化 API 地址：补全协议、去掉结尾斜杠；非法或空值返回 ''（读取时回退默认）
+    function normalizeBaseUrl(url) {
+      if (!url || typeof url !== 'string') return '';
+      var s = url.trim();
+      if (!s) return '';
+      if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+      return s.replace(/\/+$/, '');
+    }
+
+    function getApiBaseUrl() {
+      return normalizeBaseUrl(get(KEYS.API_BASE_URL, '')) || DEFAULT_API_BASE_URL;
+    }
+
+    function setApiBaseUrl(url) {
+      var normalized = normalizeBaseUrl(url);
+      // 留空或等于默认值时不持久化自定义值，保持回退到官方地址
+      set(KEYS.API_BASE_URL, normalized === DEFAULT_API_BASE_URL ? '' : normalized);
+    }
+
+    function getDefaultApiBaseUrl() {
+      return DEFAULT_API_BASE_URL;
     }
 
     function getSyncHistory() {
@@ -295,7 +323,8 @@
           enableDedup: getEnableDedup(),
           dedupHours: getDedupHours(),
           hideOnWide: getHideOnWide(),
-          similarityThreshold: getSimilarityThreshold()
+          similarityThreshold: getSimilarityThreshold(),
+          apiBaseUrl: getApiBaseUrl()
         }
       };
       return JSON.stringify(data, null, 2);
@@ -313,6 +342,7 @@
           if (data.configs.dedupHours) setDedupHours(data.configs.dedupHours);
           if (typeof data.configs.hideOnWide === 'boolean') setHideOnWide(data.configs.hideOnWide);
           if (data.configs.similarityThreshold) setSimilarityThreshold(data.configs.similarityThreshold);
+          if (typeof data.configs.apiBaseUrl === 'string') setApiBaseUrl(data.configs.apiBaseUrl);
         }
         return { success: true };
       } catch (e) {
@@ -323,6 +353,9 @@
     return {
       getAccessToken: getAccessToken,
       setAccessToken: setAccessToken,
+      getApiBaseUrl: getApiBaseUrl,
+      setApiBaseUrl: setApiBaseUrl,
+      getDefaultApiBaseUrl: getDefaultApiBaseUrl,
       getSyncHistory: getSyncHistory,
       addSyncRecord: addSyncRecord,
       isRecentlySynced: isRecentlySynced,
@@ -533,8 +566,12 @@
 
   // ===== BangumiAPI 模块 =====
   BS.BangumiAPI = (function () {
-    var BASE_URL = 'https://api.bgm.tv';
-    var USER_AGENT = 'BangumiSync/0.8.0 (UserScript)';
+    var USER_AGENT = 'BangumiSync/0.9.0 (UserScript)';
+
+    // 请求基址来自配置，可在设置中改为镜像/反代地址（默认官方 api.bgm.tv）
+    function getBaseUrl() {
+      return BS.Config.getApiBaseUrl();
+    }
 
     var pendingRequests = {};
     var DEDUP_TTL = 500;
@@ -570,6 +607,7 @@
       useDedup = useDedup !== false;
       var MAX_RETRIES = 3;
       var RETRY_DELAY_BASE = 1000;
+      var baseUrl = getBaseUrl();
 
       var executeFn = function() {
         return new Promise(function(resolve, reject) {
@@ -588,7 +626,7 @@
           function doRequest() {
             BS.Platform.httpRequest({
               method: method,
-              url: BASE_URL + path,
+              url: baseUrl + path,
               headers: headers,
               data: data ? JSON.stringify(data) : null,
               timeout: 30000,
@@ -647,7 +685,7 @@
       };
 
       if (useDedup) {
-        return dedupRequest(method, BASE_URL + path, executeFn);
+        return dedupRequest(method, baseUrl + path, executeFn);
       }
       return executeFn();
     }
@@ -1651,6 +1689,12 @@
         '<div style="font-size:12px;color:#999;margin-top:4px">Token 地址: <a href="https://next.bgm.tv/demo/access-token" target="_blank" style="color:#fb7299">next.bgm.tv/demo/access-token</a></div>',
         '</div>',
         '<div style="margin-bottom:20px">',
+        '<div style="font-size:13px;color:#666;margin-bottom:8px">API 地址</div>',
+        '<input id="bgm-api-base-input" type="text" value="' + escHTML(configs.apiBaseUrl) + '" placeholder="' + escHTML(configs.defaultApiBaseUrl) + '" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:6px;font-size:14px;box-sizing:border-box">',
+        '<div style="font-size:12px;color:#999;margin-top:4px">原站无法访问时可改为镜像/反代地址，留空恢复默认 ' + escHTML(configs.defaultApiBaseUrl) + '</div>',
+        '<div style="font-size:12px;color:#e8a000;margin-top:4px">⚠️ Token 会随请求发送到此地址，请仅填写可信镜像；自建反代需开启 CORS（含 OPTIONS 预检与 Authorization 头）</div>',
+        '</div>',
+        '<div style="margin-bottom:20px">',
         '<div style="font-size:13px;color:#666;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">',
         '<span>UP 白名单</span>',
         '<button id="bgm-add-up-btn" style="padding:4px 12px;border:0;border-radius:4px;background:#1890ff;color:#fff;cursor:pointer;font-size:12px">+ 添加</button>',
@@ -1720,6 +1764,8 @@
 
       var configs = {
         token: BS.Config.getAccessToken(),
+        apiBaseUrl: BS.Config.getApiBaseUrl(),
+        defaultApiBaseUrl: BS.Config.getDefaultApiBaseUrl(),
         hideOnWide: BS.Config.getHideOnWide(),
         enableDedup: BS.Config.getEnableDedup(),
         dedupHours: BS.Config.getDedupHours(),
@@ -1735,6 +1781,7 @@
 
       document.getElementById('bgm-save').addEventListener('click', function() {
         var token = document.getElementById('bgm-token-input').value.trim();
+        var apiBaseUrl = document.getElementById('bgm-api-base-input').value.trim();
         var hideWide = document.getElementById('bgm-hide-wide').checked;
         var enableDedup = document.getElementById('bgm-enable-dedup').checked;
 
@@ -1748,6 +1795,7 @@
         }
 
         BS.Config.setAccessToken(token);
+        BS.Config.setApiBaseUrl(apiBaseUrl);
         BS.Config.setHideOnWide(hideWide);
         BS.Config.setEnableDedup(enableDedup);
         var dedupHours = parseInt(document.getElementById('bgm-dedup-hours').value, 10);
@@ -2088,7 +2136,7 @@
       if (typeof BS.VideoObserver !== 'undefined') {
         BS.VideoObserver.init();
       }
-      BS.Logger.info('v0.8.0 已加载');
+      BS.Logger.info('v0.9.0 已加载');
     }
 
     return {
@@ -2193,7 +2241,7 @@
       if (typeof BS.VideoObserver !== 'undefined') {
         BS.VideoObserver.init();
       }
-      BS.Logger.info('v0.8.0 已加载（番剧页面）');
+      BS.Logger.info('v0.9.0 已加载（番剧页面）');
     }
 
     return {

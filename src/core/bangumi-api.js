@@ -1,7 +1,11 @@
 // ===== BangumiAPI 模块 =====
 BS.BangumiAPI = (function () {
-  var BASE_URL = 'https://api.bgm.tv';
   var USER_AGENT = 'BangumiSync/__VERSION__ (__PLATFORM__)';
+
+  // 请求基址来自配置，可在设置中改为镜像/反代地址（默认官方 api.bgm.tv）
+  function getBaseUrl() {
+    return BS.Config.getApiBaseUrl();
+  }
 
   var pendingRequests = {};
   var DEDUP_TTL = 500;
@@ -37,6 +41,7 @@ BS.BangumiAPI = (function () {
     useDedup = useDedup !== false;
     var MAX_RETRIES = 3;
     var RETRY_DELAY_BASE = 1000;
+    var baseUrl = getBaseUrl();
 
     var executeFn = function() {
       return new Promise(function(resolve, reject) {
@@ -55,7 +60,7 @@ BS.BangumiAPI = (function () {
         function doRequest() {
           BS.Platform.httpRequest({
             method: method,
-            url: BASE_URL + path,
+            url: baseUrl + path,
             headers: headers,
             data: data ? JSON.stringify(data) : null,
             timeout: 30000,
@@ -114,7 +119,7 @@ BS.BangumiAPI = (function () {
     };
 
     if (useDedup) {
-      return dedupRequest(method, BASE_URL + path, executeFn);
+      return dedupRequest(method, baseUrl + path, executeFn);
     }
     return executeFn();
   }

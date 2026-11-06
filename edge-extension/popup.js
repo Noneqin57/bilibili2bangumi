@@ -12,6 +12,7 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   var tokenInput = document.getElementById('access-token');
+  var apiBaseInput = document.getElementById('api-base-url');
   var autoSyncSelect = document.getElementById('auto-sync-mode');
   var dedupCheckbox = document.getElementById('enable-dedup');
   var dedupHoursInput = document.getElementById('dedup-hours');
@@ -26,20 +27,23 @@ document.addEventListener('DOMContentLoaded', function() {
         target: { tabId: tabs[0].id },
         world: 'MAIN',
         func: function() {
-          var result = {};
-          if (window.BS && window.BS.Config) {
-            result.token = window.BS.Config.getAccessToken() || '';
-            result.autoSyncMode = window.BS.Config.getAutoSyncMode() || 'off';
-            result.enableDedup = window.BS.Config.getEnableDedup();
-            result.dedupHours = window.BS.Config.getDedupHours();
-            result.hideOnWide = window.BS.Config.getHideOnWide();
+          var result = { ready: false };
+          if (window.BangumiSync && window.BangumiSync.Config) {
+            result.ready = true;
+            result.token = window.BangumiSync.Config.getAccessToken() || '';
+            result.apiBaseUrl = window.BangumiSync.Config.getApiBaseUrl() || '';
+            result.autoSyncMode = window.BangumiSync.Config.getAutoSyncMode() || 'off';
+            result.enableDedup = window.BangumiSync.Config.getEnableDedup();
+            result.dedupHours = window.BangumiSync.Config.getDedupHours();
+            result.hideOnWide = window.BangumiSync.Config.getHideOnWide();
           }
           return result;
         }
       }, function(results) {
-        if (results && results[0] && results[0].result) {
+        if (results && results[0] && results[0].result && results[0].result.ready) {
           var cfg = results[0].result;
           tokenInput.value = cfg.token || '';
+          apiBaseInput.value = cfg.apiBaseUrl || '';
           autoSyncSelect.value = cfg.autoSyncMode || 'off';
           dedupCheckbox.checked = cfg.enableDedup !== false;
           dedupHoursInput.value = cfg.dedupHours || 24;
@@ -59,6 +63,7 @@ document.addEventListener('DOMContentLoaded', function() {
       }
 
       var token = tokenInput.value.trim();
+      var apiBaseUrl = apiBaseInput.value.trim();
       var autoSyncMode = autoSyncSelect.value;
       var enableDedup = dedupCheckbox.checked;
       var dedupHours = parseInt(dedupHoursInput.value, 10) || 24;
@@ -68,22 +73,34 @@ document.addEventListener('DOMContentLoaded', function() {
         target: { tabId: tabs[0].id },
         world: 'MAIN',
         func: function(cfg) {
-          if (window.BS && window.BS.Config) {
-            window.BS.Config.setAccessToken(cfg.token);
-            window.BS.Config.setAutoSyncMode(cfg.autoSyncMode);
-            window.BS.Config.setEnableDedup(cfg.enableDedup);
-            window.BS.Config.setDedupHours(cfg.dedupHours);
-            window.BS.Config.setHideOnWide(cfg.hideOnWide);
+          if (window.BangumiSync && window.BangumiSync.Config) {
+            window.BangumiSync.Config.setAccessToken(cfg.token);
+            window.BangumiSync.Config.setApiBaseUrl(cfg.apiBaseUrl);
+            window.BangumiSync.Config.setAutoSyncMode(cfg.autoSyncMode);
+            window.BangumiSync.Config.setEnableDedup(cfg.enableDedup);
+            window.BangumiSync.Config.setDedupHours(cfg.dedupHours);
+            window.BangumiSync.Config.setHideOnWide(cfg.hideOnWide);
+            return true;
           }
+          return false;
         },
         args: [{
           token: token,
+          apiBaseUrl: apiBaseUrl,
           autoSyncMode: autoSyncMode,
           enableDedup: enableDedup,
           dedupHours: dedupHours,
           hideOnWide: hideOnWide
         }]
-      }, function() {
+      }, function(results) {
+        if (chrome.runtime.lastError) {
+          showToast('注入失败：' + chrome.runtime.lastError.message);
+          return;
+        }
+        if (!(results && results[0] && results[0].result === true)) {
+          showToast('请先在B站视频页面使用');
+          return;
+        }
         showToast('设置已保存');
       });
     });
@@ -96,8 +113,8 @@ document.addEventListener('DOMContentLoaded', function() {
           target: { tabId: tabs[0].id },
           world: 'MAIN',
           func: function() {
-            if (window.BS && window.BS.UI) {
-              window.BS.UI.showSettingsPanel();
+            if (window.BangumiSync && window.BangumiSync.UI) {
+              window.BangumiSync.UI.showSettingsPanel();
             } else {
               alert('请在B站视频页面使用此功能');
             }

@@ -10,8 +10,12 @@ BS.Config = (function () {
     AUTO_SYNC_SUBJECT_MAP: 'bgm_auto_sync_subject_map',
     AUTO_SYNC_SIMILARITY_THRESHOLD: 'bgm_auto_sync_threshold',
     DEDUP_HOURS: 'bgm_dedup_hours',
-    SUBJECT_NAMES: 'bgm_subject_names'
+    SUBJECT_NAMES: 'bgm_subject_names',
+    API_BASE_URL: 'bgm_api_base_url'
   };
+
+  // Bangumi 官方 API 地址；原站在部分网络环境无法访问时，可在设置中改为镜像/反代地址
+  var DEFAULT_API_BASE_URL = 'https://api.bgm.tv';
 
   function get(key, fallback) {
     var val = BS.Platform.getValue(key, null);
@@ -28,6 +32,29 @@ BS.Config = (function () {
 
   function setAccessToken(token) {
     set(KEYS.ACCESS_TOKEN, token || '');
+  }
+
+  // 规范化 API 地址：补全协议、去掉结尾斜杠；非法或空值返回 ''（读取时回退默认）
+  function normalizeBaseUrl(url) {
+    if (!url || typeof url !== 'string') return '';
+    var s = url.trim();
+    if (!s) return '';
+    if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+    return s.replace(/\/+$/, '');
+  }
+
+  function getApiBaseUrl() {
+    return normalizeBaseUrl(get(KEYS.API_BASE_URL, '')) || DEFAULT_API_BASE_URL;
+  }
+
+  function setApiBaseUrl(url) {
+    var normalized = normalizeBaseUrl(url);
+    // 留空或等于默认值时不持久化自定义值，保持回退到官方地址
+    set(KEYS.API_BASE_URL, normalized === DEFAULT_API_BASE_URL ? '' : normalized);
+  }
+
+  function getDefaultApiBaseUrl() {
+    return DEFAULT_API_BASE_URL;
   }
 
   function getSyncHistory() {
@@ -193,7 +220,8 @@ BS.Config = (function () {
         enableDedup: getEnableDedup(),
         dedupHours: getDedupHours(),
         hideOnWide: getHideOnWide(),
-        similarityThreshold: getSimilarityThreshold()
+        similarityThreshold: getSimilarityThreshold(),
+        apiBaseUrl: getApiBaseUrl()
       }
     };
     return JSON.stringify(data, null, 2);
@@ -211,6 +239,7 @@ BS.Config = (function () {
         if (data.configs.dedupHours) setDedupHours(data.configs.dedupHours);
         if (typeof data.configs.hideOnWide === 'boolean') setHideOnWide(data.configs.hideOnWide);
         if (data.configs.similarityThreshold) setSimilarityThreshold(data.configs.similarityThreshold);
+        if (typeof data.configs.apiBaseUrl === 'string') setApiBaseUrl(data.configs.apiBaseUrl);
       }
       return { success: true };
     } catch (e) {
@@ -221,6 +250,9 @@ BS.Config = (function () {
   return {
     getAccessToken: getAccessToken,
     setAccessToken: setAccessToken,
+    getApiBaseUrl: getApiBaseUrl,
+    setApiBaseUrl: setApiBaseUrl,
+    getDefaultApiBaseUrl: getDefaultApiBaseUrl,
     getSyncHistory: getSyncHistory,
     addSyncRecord: addSyncRecord,
     isRecentlySynced: isRecentlySynced,
