@@ -287,7 +287,12 @@ BS.AutoSync = (function () {
         reset();
         return;
       }
-      BS.Orchestrator.sync(best.subject.id, ep, { subjectName: best.subject.name_cn || best.subject.name || null });
+      BS.Orchestrator.sync(best.subject.id, ep, { subjectName: best.subject.name_cn || best.subject.name || null })
+        .then(function(synced) {
+          // 一次同步完成后自动回到原始状态（悬浮球复位 + 清空候选/搜索标记）；
+          // 失败或跳过则保留 matched 状态，便于手动重试
+          if (synced) reset();
+        });
       return;
     }
 
@@ -313,7 +318,11 @@ BS.AutoSync = (function () {
       return;
     }
 
-    BS.Orchestrator.sync(best.subject.id, ep, { subjectName: best.subject.name_cn || best.subject.name || null });
+    BS.Orchestrator.sync(best.subject.id, ep, { subjectName: best.subject.name_cn || best.subject.name || null })
+      .then(function(synced) {
+        // 同上：同步成功即复位
+        if (synced) reset();
+      });
   }
 
   function handlePlayEvent() {

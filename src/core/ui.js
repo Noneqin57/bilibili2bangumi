@@ -587,7 +587,13 @@ BS.UI = (function () {
         }
       }
 
-      BS.Orchestrator.sync(subject.id, ep, { fillPrevious: fillPrevious, subjectName: subject.name_cn || subject.name || null });
+      BS.Orchestrator.sync(subject.id, ep, { fillPrevious: fillPrevious, subjectName: subject.name_cn || subject.name || null })
+        .then(function(synced) {
+          // 手动确认同步成功后同样复位到原始状态；失败则保留状态便于重试
+          if (synced && typeof BS.AutoSync !== 'undefined' && BS.AutoSync.reset) {
+            BS.AutoSync.reset();
+          }
+        });
     });
 
     document.getElementById('bgm-ep-input').addEventListener('keypress', function(e) {

@@ -33,8 +33,8 @@ const USERSCRIPT_HEADER = `// ==UserScript==
 // @connect      api.bgm.tv
 // @connect      *
 // @run-at       document-idle
-// @updateURL    https://raw.githubusercontent.com/Noneqin57/bilibili2bangumi/main/bilibili2bangumi.user.js
-// @downloadURL  https://raw.githubusercontent.com/Noneqin57/bilibili2bangumi/main/bilibili2bangumi.user.js
+// @updateURL    https://raw.githubusercontent.com/Noneqin57/bilibili2bangumi/master/bilibili2bangumi.user.js
+// @downloadURL  https://raw.githubusercontent.com/Noneqin57/bilibili2bangumi/master/bilibili2bangumi.user.js
 // @license      MIT
 // ==/UserScript==
 

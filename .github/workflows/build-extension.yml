@@ -2,7 +2,8 @@ name: Build Edge Extension
 
 on:
   push:
-    branches: [main]
+    branches: [master]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -45,7 +46,7 @@ jobs:
             echo "Triggering Greasy Fork sync..."
             curl -X POST "$GREASYFORK_WEBHOOK_URL" \
               -H "Content-Type: application/json" \
-              -d '{"ref": "refs/heads/main", "repository": {"html_url": "https://github.com/Noneqin57/bilibili2bangumi"}}'
+              -d '{"ref": "refs/heads/master", "repository": {"html_url": "https://github.com/Noneqin57/bilibili2bangumi"}}'
             echo "Greasy Fork sync triggered."
           else
             echo "GREASYFORK_WEBHOOK_URL not set, skipping Greasy Fork sync."
