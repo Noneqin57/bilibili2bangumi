@@ -18,8 +18,12 @@ BS.UI = (function () {
     // 注意：展开只对球体做 translate，命中盒绝不动 —— 命中盒一挪，展开会把盒子
     // 从指针下移走，触发「mouseleave 收起 → mouseenter 展开」的往复震荡。
     '#bgm-floating-container{position:fixed;z-index:2147483647;transition:top 0.2s ease-out}',
-    '#bgm-floating-container.bgm-side-right{right:-20px;padding:20px 0 20px 40px;margin:-20px 0 -20px -40px}',
-    '#bgm-floating-container.bgm-side-left{left:-20px;padding:20px 40px 20px 0;margin:-20px -40px -20px 0}',
+    // 注意：这里绝不能带负外边距。旧版用 bottom 锚定时 margin-bottom:-20px 是
+    // 「下探热区不移位」的技巧；改用内联 top 定位后，margin-top:-20px 会把容器
+    // 整体上顶 20px，导致默认位置/记忆位置/拖动落点全部系统性偏高（运行态实测发现）。
+    // 命中盒完全由 padding 定义：上下各 20px、朝页面中心 40px。
+    '#bgm-floating-container.bgm-side-right{right:-20px;padding:20px 0 20px 40px}',
+    '#bgm-floating-container.bgm-side-left{left:-20px;padding:20px 40px 20px 0}',
     '#bgm-floating-container.bgm-dragging{transition:none}',
     '#bgm-floating-container.bgm-dragging #bgm-floating-ball{cursor:grabbing;transform:scale(1.05)}',
     '#bgm-floating-container.bgm-hidden{transform:translateX(calc(100% + 20px))}',
