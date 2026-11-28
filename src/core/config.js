@@ -11,7 +11,8 @@ BS.Config = (function () {
     AUTO_SYNC_SIMILARITY_THRESHOLD: 'bgm_auto_sync_threshold',
     DEDUP_HOURS: 'bgm_dedup_hours',
     SUBJECT_NAMES: 'bgm_subject_names',
-    API_BASE_URL: 'bgm_api_base_url'
+    API_BASE_URL: 'bgm_api_base_url',
+    FLOAT_BALL_POS: 'bgm_float_ball_pos'
   };
 
   // Bangumi 官方 API 地址；原站在部分网络环境无法访问时，可在设置中改为镜像/反代地址
@@ -55,6 +56,26 @@ BS.Config = (function () {
 
   function getDefaultApiBaseUrl() {
     return DEFAULT_API_BASE_URL;
+  }
+
+  // 悬浮球位置：side 为吸附边（left/right），ratio 为球心纵坐标占视口高度的比例（0~1）。
+  // 默认右侧、距窗口下端 1/3 处（球心在 2/3 高度）。
+  function getFloatBallPos() {
+    var fallback = { side: 'right', ratio: 2 / 3 };
+    var pos = get(KEYS.FLOAT_BALL_POS, null);
+    if (!pos || typeof pos !== 'object') return fallback;
+    var ratio = parseFloat(pos.ratio);
+    if (isNaN(ratio) || ratio < 0 || ratio > 1) ratio = fallback.ratio;
+    return { side: pos.side === 'left' ? 'left' : 'right', ratio: ratio };
+  }
+
+  function setFloatBallPos(pos) {
+    if (!pos || typeof pos !== 'object') return;
+    var ratio = parseFloat(pos.ratio);
+    if (isNaN(ratio)) return;
+    if (ratio < 0) ratio = 0;
+    if (ratio > 1) ratio = 1;
+    set(KEYS.FLOAT_BALL_POS, { side: pos.side === 'left' ? 'left' : 'right', ratio: ratio });
   }
 
   function getSyncHistory() {
@@ -253,6 +274,8 @@ BS.Config = (function () {
     getApiBaseUrl: getApiBaseUrl,
     setApiBaseUrl: setApiBaseUrl,
     getDefaultApiBaseUrl: getDefaultApiBaseUrl,
+    getFloatBallPos: getFloatBallPos,
+    setFloatBallPos: setFloatBallPos,
     getSyncHistory: getSyncHistory,
     addSyncRecord: addSyncRecord,
     isRecentlySynced: isRecentlySynced,
