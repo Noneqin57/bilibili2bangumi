@@ -14,19 +14,20 @@ BS.UI = (function () {
   // 样式
   var STYLES = [
     // 悬浮球位置由 JS 驱动：垂直用内联 top，水平方向与半埋/展开由侧边类控制。
-    // 容器高 80px（球 40 + 上下各 20 热区），左右各有一条 30px 热区伸向页面中心。
-    '#bgm-floating-container{position:fixed;z-index:2147483647;transition:right 0.3s cubic-bezier(0.4, 0, 0.2, 1),left 0.3s cubic-bezier(0.4, 0, 0.2, 1),top 0.2s ease-out}',
-    '#bgm-floating-container.bgm-side-right{right:-20px;padding:20px 0 20px 30px;margin:-20px 0 -20px -30px}',
-    '#bgm-floating-container.bgm-side-right.bgm-expanded{right:20px}',
-    '#bgm-floating-container.bgm-side-left{left:-20px;padding:20px 30px 20px 0;margin:-20px -30px -20px 0}',
-    '#bgm-floating-container.bgm-side-left.bgm-expanded{left:20px}',
+    // 容器高 80px（球 40 + 上下各 20 热区），左右各有一条 40px 热区伸向页面中心。
+    // 注意：展开只对球体做 translate，命中盒绝不动 —— 命中盒一挪，展开会把盒子
+    // 从指针下移走，触发「mouseleave 收起 → mouseenter 展开」的往复震荡。
+    '#bgm-floating-container{position:fixed;z-index:2147483647;transition:top 0.2s ease-out}',
+    '#bgm-floating-container.bgm-side-right{right:-20px;padding:20px 0 20px 40px;margin:-20px 0 -20px -40px}',
+    '#bgm-floating-container.bgm-side-left{left:-20px;padding:20px 40px 20px 0;margin:-20px -40px -20px 0}',
     '#bgm-floating-container.bgm-dragging{transition:none}',
     '#bgm-floating-container.bgm-dragging #bgm-floating-ball{cursor:grabbing;transform:scale(1.05)}',
     '#bgm-floating-container.bgm-hidden{transform:translateX(calc(100% + 20px))}',
     '#bgm-floating-container.bgm-fullscreen-hidden{opacity:0;pointer-events:none;transition:opacity 0.3s}',
 
     '#bgm-floating-ball{width:40px;height:40px;background:rgba(251,114,153,0.95);backdrop-filter:blur(10px);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 20px rgba(251,114,153,0.4),0 0 0 1px rgba(255,255,255,0.2) inset;transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);position:relative;touch-action:none;-webkit-user-select:none;user-select:none}',
-    '#bgm-floating-container.bgm-expanded #bgm-floating-ball{transform:scale(1.1) rotate(5deg);box-shadow:0 6px 24px rgba(251,114,153,0.5),0 0 0 1px rgba(255,255,255,0.3) inset}',
+    '#bgm-floating-container.bgm-side-right.bgm-expanded #bgm-floating-ball{transform:translateX(-40px) scale(1.1) rotate(5deg);box-shadow:0 6px 24px rgba(251,114,153,0.5),0 0 0 1px rgba(255,255,255,0.3) inset}',
+    '#bgm-floating-container.bgm-side-left.bgm-expanded #bgm-floating-ball{transform:translateX(40px) scale(1.1) rotate(5deg);box-shadow:0 6px 24px rgba(251,114,153,0.5),0 0 0 1px rgba(255,255,255,0.3) inset}',
     '#bgm-floating-ball:active{transform:scale(0.95)}',
     '#bgm-floating-ball .bgm-logo{width:28px;height:28px}',
 
