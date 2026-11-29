@@ -116,7 +116,8 @@
       AUTO_SYNC_SIMILARITY_THRESHOLD: 'bgm_auto_sync_threshold',
       DEDUP_HOURS: 'bgm_dedup_hours',
       SUBJECT_NAMES: 'bgm_subject_names',
-      API_BASE_URL: 'bgm_api_base_url'
+      API_BASE_URL: 'bgm_api_base_url',
+      FLOAT_BALL_POS: 'bgm_float_ball_pos'
     };
 
     // Bangumi 官方 API 地址；原站在部分网络环境无法访问时，可在设置中改为镜像/反代地址
@@ -160,6 +161,26 @@
 
     function getDefaultApiBaseUrl() {
       return DEFAULT_API_BASE_URL;
+    }
+
+    // 悬浮球位置：side 为吸附边（left/right），ratio 为球心纵坐标占视口高度的比例（0~1）。
+    // 默认右侧、距窗口下端 1/3 处（球心在 2/3 高度）。
+    function getFloatBallPos() {
+      var fallback = { side: 'right', ratio: 2 / 3 };
+      var pos = get(KEYS.FLOAT_BALL_POS, null);
+      if (!pos || typeof pos !== 'object') return fallback;
+      var ratio = parseFloat(pos.ratio);
+      if (isNaN(ratio) || ratio < 0 || ratio > 1) ratio = fallback.ratio;
+      return { side: pos.side === 'left' ? 'left' : 'right', ratio: ratio };
+    }
+
+    function setFloatBallPos(pos) {
+      if (!pos || typeof pos !== 'object') return;
+      var ratio = parseFloat(pos.ratio);
+      if (isNaN(ratio)) return;
+      if (ratio < 0) ratio = 0;
+      if (ratio > 1) ratio = 1;
+      set(KEYS.FLOAT_BALL_POS, { side: pos.side === 'left' ? 'left' : 'right', ratio: ratio });
     }
 
     function getSyncHistory() {
@@ -358,6 +379,8 @@
       getApiBaseUrl: getApiBaseUrl,
       setApiBaseUrl: setApiBaseUrl,
       getDefaultApiBaseUrl: getDefaultApiBaseUrl,
+      getFloatBallPos: getFloatBallPos,
+      setFloatBallPos: setFloatBallPos,
       getSyncHistory: getSyncHistory,
       addSyncRecord: addSyncRecord,
       isRecentlySynced: isRecentlySynced,
@@ -765,13 +788,25 @@
 
     // 样式
     var STYLES = [
-      '#bgm-floating-container{position:fixed;right:-20px;bottom:20px;z-index:2147483647;transition:right 0.3s cubic-bezier(0.4, 0, 0.2, 1);padding:20px 0 20px 30px;margin:-20px 0 -20px -30px}',
-      '#bgm-floating-container.bgm-expanded{right:20px}',
+      // 悬浮球位置由 JS 驱动：垂直用内联 top，水平方向与半埋/展开由侧边类控制。
+      // 容器高 80px（球 40 + 上下各 20 热区），左右各有一条 40px 热区伸向页面中心。
+      // 注意：展开只对球体做 translate，命中盒绝不动 —— 命中盒一挪，展开会把盒子
+      // 从指针下移走，触发「mouseleave 收起 → mouseenter 展开」的往复震荡。
+      '#bgm-floating-container{position:fixed;z-index:2147483647;transition:top 0.2s ease-out}',
+      // 注意：这里绝不能带负外边距。旧版用 bottom 锚定时 margin-bottom:-20px 是
+      // 「下探热区不移位」的技巧；改用内联 top 定位后，margin-top:-20px 会把容器
+      // 整体上顶 20px，导致默认位置/记忆位置/拖动落点全部系统性偏高（运行态实测发现）。
+      // 命中盒完全由 padding 定义：上下各 20px、朝页面中心 40px。
+      '#bgm-floating-container.bgm-side-right{right:-20px;padding:20px 0 20px 40px}',
+      '#bgm-floating-container.bgm-side-left{left:-20px;padding:20px 40px 20px 0}',
+      '#bgm-floating-container.bgm-dragging{transition:none}',
+      '#bgm-floating-container.bgm-dragging #bgm-floating-ball{cursor:grabbing;transform:scale(1.05)}',
       '#bgm-floating-container.bgm-hidden{transform:translateX(calc(100% + 20px))}',
       '#bgm-floating-container.bgm-fullscreen-hidden{opacity:0;pointer-events:none;transition:opacity 0.3s}',
 
-      '#bgm-floating-ball{width:40px;height:40px;background:rgba(251,114,153,0.95);backdrop-filter:blur(10px);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 20px rgba(251,114,153,0.4),0 0 0 1px rgba(255,255,255,0.2) inset;transition:all 0.3s cubic-bezier(0.4, 0, 0.2, 1);position:relative}',
-      '#bgm-floating-container.bgm-expanded #bgm-floating-ball{transform:scale(1.1) rotate(5deg);box-shadow:0 6px 24px rgba(251,114,153,0.5),0 0 0 1px rgba(255,255,255,0.3) inset}',
+      '#bgm-floating-ball{width:40px;height:40px;background:rgba(251,114,153,0.95);backdrop-filter:blur(10px);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 20px rgba(251,114,153,0.4),0 0 0 1px rgba(255,255,255,0.2) inset;transition:transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),background 0.3s cubic-bezier(0.4, 0, 0.2, 1);position:relative;touch-action:none;-webkit-user-select:none;user-select:none}',
+      '#bgm-floating-container.bgm-side-right.bgm-expanded #bgm-floating-ball{transform:translateX(-40px) scale(1.1) rotate(5deg);box-shadow:0 6px 24px rgba(251,114,153,0.5),0 0 0 1px rgba(255,255,255,0.3) inset}',
+      '#bgm-floating-container.bgm-side-left.bgm-expanded #bgm-floating-ball{transform:translateX(40px) scale(1.1) rotate(5deg);box-shadow:0 6px 24px rgba(251,114,153,0.5),0 0 0 1px rgba(255,255,255,0.3) inset}',
       '#bgm-floating-ball:active{transform:scale(0.95)}',
       '#bgm-floating-ball .bgm-logo{width:28px;height:28px}',
 
@@ -783,7 +818,8 @@
       '#bgm-floating-ball.bgm-state-error{background:rgba(255,77,79,0.95);box-shadow:0 4px 20px rgba(255,77,79,0.4)}',
       '#bgm-floating-ball .bgm-badge{position:absolute;top:-4px;right:-4px;background:#52c41a;color:#fff;font-size:11px;padding:2px 6px;border-radius:10px;min-width:16px;text-align:center;font-weight:600}',
 
-      '#bgm-floating-menu{position:fixed;right:20px;bottom:70px;width:180px;background:rgba(255,255,255,0.98);backdrop-filter:blur(10px);border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,0.15);z-index:2147483646;overflow:hidden;border:1px solid rgba(0,0,0,0.05);transform-origin:bottom right;animation:bgm-menu-in 0.2s cubic-bezier(0.4, 0, 0.2, 1)}',
+      // 菜单位置由 positionMenuNearBall() 按悬浮球当前位置计算（left/top 内联）
+      '#bgm-floating-menu{position:fixed;width:180px;background:rgba(255,255,255,0.98);backdrop-filter:blur(10px);border-radius:16px;box-shadow:0 8px 32px rgba(0,0,0,0.15);z-index:2147483646;overflow:hidden;border:1px solid rgba(0,0,0,0.05);animation:bgm-menu-in 0.2s cubic-bezier(0.4, 0, 0.2, 1)}',
       '@keyframes bgm-menu-in{from{opacity:0;transform:scale(0.9)}to{opacity:1;transform:scale(1)}}',
       '#bgm-floating-menu .bgm-menu-item{padding:12px 16px;cursor:pointer;transition:all 0.2s;font-size:14px;display:flex;align-items:center;gap:10px;color:#333}',
       '#bgm-floating-menu .bgm-menu-item:hover{background:linear-gradient(90deg, rgba(251,114,153,0.1), transparent);color:#fb7299}',
@@ -981,6 +1017,36 @@
       '<path d="M38 62 Q42 58 46 62 Q50 66 54 62 Q58 58 62 62" stroke="#fb7299" stroke-width="2.5" fill="none" stroke-linecap="round"/>' +
       '</svg>';
 
+    // 悬浮球位置：{ side: 'left'|'right', ratio: 球心纵坐标/视口高 }，持久化在 Config。
+    // 容器盒高 80px（球 40 + 上下各 20 热区），球心即容器垂直中心。
+    var BALL_BOX_HALF = 40;
+
+    function clampBallCenterY(centerY) {
+      var h = window.innerHeight;
+      if (centerY < BALL_BOX_HALF) return BALL_BOX_HALF;
+      if (centerY > h - BALL_BOX_HALF) return h - BALL_BOX_HALF;
+      return centerY;
+    }
+
+    // 菜单跟随悬浮球：水平放在球朝向页面中心的一侧，垂直与球心对齐并钳制在视口内
+    function positionMenuNearBall(menu) {
+      var ball = document.getElementById('bgm-floating-ball');
+      if (!ball) return;
+      var b = ball.getBoundingClientRect();
+      var mw = menu.offsetWidth;
+      var mh = menu.offsetHeight;
+      var onLeft = (b.left + b.width / 2) < window.innerWidth / 2;
+      var left = onLeft ? (b.right + 12) : (b.left - mw - 12);
+      if (left < 8) left = 8;
+      if (left > window.innerWidth - mw - 8) left = window.innerWidth - mw - 8;
+      var top = b.top + b.height / 2 - mh / 2;
+      if (top < 8) top = 8;
+      if (top > window.innerHeight - mh - 8) top = window.innerHeight - mh - 8;
+      menu.style.left = left + 'px';
+      menu.style.top = top + 'px';
+      menu.style.transformOrigin = onLeft ? 'left center' : 'right center';
+    }
+
     function createFloatingBall() {
       if (document.getElementById('bgm-floating-container')) return;
 
@@ -990,10 +1056,38 @@
       var ball = document.createElement('div');
       ball.id = 'bgm-floating-ball';
       ball.innerHTML = BGM_LOGO_SVG;
-      ball.title = 'Bangumi Sync';
+      ball.title = 'Bangumi Sync（可拖动）';
+
+      // 位置状态：读取持久化值，应用侧边类与垂直位置
+      var pos = BS.Config.getFloatBallPos();
+
+      function applyPosition() {
+        container.classList.toggle('bgm-side-left', pos.side === 'left');
+        container.classList.toggle('bgm-side-right', pos.side !== 'left');
+        container.style.top = (clampBallCenterY(pos.ratio * window.innerHeight) - BALL_BOX_HALF) + 'px';
+      }
+      applyPosition();
+
+      // 视口高度变化（窗口缩放、移动端旋转）时按比例重新定位并钳制；resize 事件同样合帧
+      var resizeRafId = null;
+      window.addEventListener('resize', function() {
+        if (resizeRafId !== null) return;
+        resizeRafId = requestAnimationFrame(function() {
+          resizeRafId = null;
+          applyPosition();
+        });
+      });
+
+      var suppressClick = false;
 
       ball.addEventListener('click', function(e) {
         e.stopPropagation();
+
+        // 拖拽结束的抬起会连带触发一次 click，必须吞掉，否则拖完球就弹菜单
+        if (suppressClick) {
+          suppressClick = false;
+          return;
+        }
 
         if (typeof BS.BangumiWatcher !== 'undefined' && BS.BangumiWatcher.isBangumiPage()) {
           var autoSyncState = (typeof BS.AutoSync !== 'undefined') ? BS.AutoSync.getState() : null;
@@ -1044,9 +1138,111 @@
       var hoverDelay = 200;
       var hoverTimer = null;
 
+      // ===== 拖动 =====
+      // Pointer Events 统一鼠标/触摸；5px 位移阈值区分点击与拖动；
+      // setPointerCapture 保证指针移出球体甚至窗口后仍能收到 pointerup。
+      // pointermove 只记录最新坐标，样式写入合并到单个 requestAnimationFrame，
+      // 避免 120Hz+ 指针设备一个显示帧内多次触发 reflow。
+      var dragState = null;
+      var dragRafId = null;
+      var lastPointer = null;
+
+      ball.addEventListener('pointerdown', function(e) {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        // pointercancel 路径不会派发 click，上一次拖拽的吞点击标记可能残留，按下时清零
+        suppressClick = false;
+        var rect = container.getBoundingClientRect();
+        dragState = {
+          startX: e.clientX,
+          startY: e.clientY,
+          offsetX: e.clientX - rect.left,
+          offsetY: e.clientY - rect.top,
+          moved: false
+        };
+        if (ball.setPointerCapture) {
+          try { ball.setPointerCapture(e.pointerId); } catch (err) { /* 忽略无效 pointerId */ }
+        }
+      });
+
+      ball.addEventListener('pointermove', function(e) {
+        if (!dragState) return;
+        if (!dragState.moved) {
+          if (Math.abs(e.clientX - dragState.startX) < 5 && Math.abs(e.clientY - dragState.startY) < 5) return;
+          dragState.moved = true;
+          container.classList.add('bgm-dragging');
+          container.classList.remove('bgm-expanded');
+          // 一次性状态：拖动期间水平定位改由内联 left 驱动，侧边类的 right 失效
+          container.style.right = 'auto';
+          if (hoverTimer) {
+            clearTimeout(hoverTimer);
+            hoverTimer = null;
+          }
+          closeFloatingMenu();
+        }
+        // 只记录最新坐标；样式写入与视口尺寸读取合并进单帧回调
+        lastPointer = { x: e.clientX, y: e.clientY };
+        if (dragRafId === null) {
+          dragRafId = requestAnimationFrame(function() {
+            dragRafId = null;
+            if (!dragState || !lastPointer) return;
+            var left = lastPointer.x - dragState.offsetX;
+            var top = lastPointer.y - dragState.offsetY;
+            var w = window.innerWidth;
+            var h = window.innerHeight;
+            // 容器盒 80 宽 80 高，限制在视口内（允许贴边各 20px 的半埋量）
+            if (left < -20) left = -20;
+            if (left > w - 60) left = w - 60;
+            if (top < 0) top = 0;
+            if (top > h - 80) top = h - 80;
+            container.style.left = left + 'px';
+            container.style.top = top + 'px';
+          });
+        }
+      });
+
+      function endDrag(e) {
+        if (!dragState) return;
+        var wasMoved = dragState.moved;
+        dragState = null;
+        // 丢弃未执行的帧回调，防止它在吸附定位后再次覆写内联样式
+        if (dragRafId !== null) {
+          cancelAnimationFrame(dragRafId);
+          dragRafId = null;
+        }
+        lastPointer = null;
+        if (!wasMoved) return;
+        suppressClick = true;
+        container.classList.remove('bgm-dragging');
+
+        // 吸附：按球心横坐标决定靠左还是靠右；垂直位置钳制后按比例持久化
+        var b = ball.getBoundingClientRect();
+        var centerX = b.left + b.width / 2;
+        var centerY = clampBallCenterY(b.top + b.height / 2);
+        pos.side = centerX < window.innerWidth / 2 ? 'left' : 'right';
+        pos.ratio = centerY / window.innerHeight;
+        BS.Config.setFloatBallPos(pos);
+
+        // 清掉拖动时的水平内联样式，交还给侧边类（恢复半埋 + 悬停展开）
+        container.style.left = '';
+        container.style.right = '';
+        applyPosition();
+
+        // 落点处指针仍悬在容器上则保持展开，交给随后的 mouseleave 半埋，与悬停语义一致
+        if (e && typeof e.clientX === 'number') {
+          var r = container.getBoundingClientRect();
+          if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+            container.classList.add('bgm-expanded');
+          }
+        }
+      }
+
+      ball.addEventListener('pointerup', endDrag);
+      ball.addEventListener('pointercancel', endDrag);
+
       container.addEventListener('mouseenter', function() {
         if (hoverTimer) clearTimeout(hoverTimer);
         hoverTimer = setTimeout(function() {
+          if (dragState && dragState.moved) return;
           container.classList.add('bgm-expanded');
         }, hoverDelay);
       });
@@ -1062,10 +1258,43 @@
       initFullscreenDetection();
     }
 
+    // ===== 菜单生命周期唯一收口 =====
+    // 节点移除、document 点击监听注销、延迟注册定时器清理三者必须同进同退。
+    // 此前切换菜单/点菜单项/拖动开始只 menu.remove() 不注销 closeMenu，
+    // 残留闭包会让已移除的菜单 DOM 一直可达（条件性内存泄露）。
+    var floatingMenuState = { menu: null, closeHandler: null, registerTimer: null };
+
+    function closeFloatingMenu() {
+      var s = floatingMenuState;
+      if (s.registerTimer) {
+        clearTimeout(s.registerTimer);
+        s.registerTimer = null;
+      }
+      if (s.closeHandler) {
+        document.removeEventListener('click', s.closeHandler);
+        s.closeHandler = null;
+      }
+      if (s.menu) {
+        s.menu.remove();
+        s.menu = null;
+      }
+    }
+
+    // 菜单 append 到 DOM 后调用：登记生命周期，并延迟注册 outside-click 关闭。
+    // 延迟 100ms 是为了跳过打开菜单的那次 click 事件本身。
+    function trackFloatingMenu(menu) {
+      closeFloatingMenu();
+      floatingMenuState.menu = menu;
+      floatingMenuState.registerTimer = setTimeout(function() {
+        floatingMenuState.registerTimer = null;
+        floatingMenuState.closeHandler = function() { closeFloatingMenu(); };
+        document.addEventListener('click', floatingMenuState.closeHandler);
+      }, 100);
+    }
+
     function showFloatingMenu() {
-      var existing = document.getElementById('bgm-floating-menu');
-      if (existing) {
-        existing.remove();
+      if (document.getElementById('bgm-floating-menu')) {
+        closeFloatingMenu();
         return;
       }
 
@@ -1086,26 +1315,20 @@
         div.innerHTML = item.icon + ' ' + item.text;
         div.addEventListener('click', function(e) {
           e.stopPropagation();
-          menu.remove();
+          closeFloatingMenu();
           item.action();
         });
         menu.appendChild(div);
       });
 
       document.body.appendChild(menu);
-
-      setTimeout(function() {
-        document.addEventListener('click', function closeMenu() {
-          menu.remove();
-          document.removeEventListener('click', closeMenu);
-        });
-      }, 100);
+      positionMenuNearBall(menu);
+      trackFloatingMenu(menu);
     }
 
     function showBangumiMenu() {
-      var existing = document.getElementById('bgm-floating-menu');
-      if (existing) {
-        existing.remove();
+      if (document.getElementById('bgm-floating-menu')) {
+        closeFloatingMenu();
         return;
       }
 
@@ -1124,20 +1347,15 @@
         div.innerHTML = item.icon + ' ' + item.text;
         div.addEventListener('click', function(e) {
           e.stopPropagation();
-          menu.remove();
+          closeFloatingMenu();
           item.action();
         });
         menu.appendChild(div);
       });
 
       document.body.appendChild(menu);
-
-      setTimeout(function() {
-        document.addEventListener('click', function closeMenu() {
-          menu.remove();
-          document.removeEventListener('click', closeMenu);
-        });
-      }, 100);
+      positionMenuNearBall(menu);
+      trackFloatingMenu(menu);
     }
 
     function searchAndSync() {
@@ -1912,16 +2130,24 @@
       input.style.display = 'none';
       document.body.appendChild(input);
 
+      // 幂等清理：change、cancel、读取完成、读取失败统一出口径。
+      // 此前只在 change 相关回调里移除，用户取消文件选择时（浏览器派发
+      // cancel 或不派发任何事件），隐藏 input 会永久留在 body 里累积。
+      function cleanup() {
+        input.remove();
+      }
+
+      input.addEventListener('cancel', cleanup);
       input.addEventListener('change', function(e) {
         var file = e.target.files[0];
         if (!file) {
-          document.body.removeChild(input);
+          cleanup();
           return;
         }
 
         var reader = new FileReader();
         reader.onload = function(evt) {
-          document.body.removeChild(input);
+          cleanup();
           var content = evt.target.result;
           var result = BS.Config.importData(content);
           if (result.success) {
@@ -1931,7 +2157,7 @@
           }
         };
         reader.onerror = function() {
-          document.body.removeChild(input);
+          cleanup();
           showToast('读取文件失败', 'error');
         };
         reader.readAsText(file);
